@@ -54,6 +54,9 @@ textarea{min-height:84px;resize:vertical}
 .done{border:2px solid var(--navy);border-radius:var(--r);background:var(--card);padding:26px 22px;margin-top:20px}
 .done h2{font-size:22px}
 .ref{display:inline-block;font:700 22px/1 Lexend,sans-serif;letter-spacing:.08em;background:var(--paper);padding:10px 14px;border-radius:8px;margin:6px 0 12px}
+a.go{display:block;text-align:center;text-decoration:none}
+.alt{display:block;width:100%;margin-top:10px;padding:14px;border:1.5px solid var(--navy);border-radius:var(--r);background:var(--card);color:var(--navy);font:500 16px Lexend,system-ui,sans-serif;cursor:pointer}
+.ts{margin-top:14px;min-height:65px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -118,6 +121,7 @@ textarea{min-height:84px;resize:vertical}
   <label class="chk"><input type="checkbox" id="rules">I’ve read and agree to the <a id="rl" href="rules.html" target="_blank" rel="noopener">house rules</a>.</label>
   <p class="hint">We use your details only to handle your booking.</p>
   <input class="hp" id="site" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <div id="ts" class="ts"></div>
   <p class="msg" id="err" role="alert"></p>
   <button class="go" id="go" type="submit">Send booking request</button>
 </section>
@@ -128,6 +132,8 @@ textarea{min-height:84px;resize:vertical}
   <div class="ref" id="ref"></div>
   <p>The booking form has been sent to the host. Wait for the downpayment quote and bank details to confirm your booking :)</p>
   <p class="hint">Keep your reference code and quote it when you message us. Questions? Call or text 0976 452 7984.</p>
+  <a class="go" id="fb" href="#">Back to our Facebook page</a>
+  <button type="button" class="alt" id="again">Make another request</button>
 </div>
 </main>
 
@@ -136,6 +142,8 @@ textarea{min-height:84px;resize:vertical}
 const SUPABASE_URL = 'https://bpfkhqdbppziuqoqtbmi.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Fj-FTSzVi6SJ0x-6apxRbA_-_7K_7D4';
 const RULES_URL = 'rules.html';
+const TURNSTILE_SITE_KEY = '0x4AAAAAAGwSC-zn5DaV3y63';
+const FB_URL = 'https://www.facebook.com/profile.php?id=61597185572442'; // your Facebook page link (or your m.me link)
 // ======================================================
 
 const RATE = 1999, EXTRA = 250, BASE_GUESTS = 4, STD_IN = 14, STD_OUT = 12;
@@ -165,6 +173,18 @@ async function rpc(fn, body) {
   return t;
 }
 const taken = d => S.blocked.some(b => b.check_in_date <= d && d < b.check_out_date);
+
+async function submitBooking(token, booking) {
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/smooth-endpoint`, {
+    method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, booking })
+  });
+  const t = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((t && t.message) || 'ERROR');
+  return t;
+}
+window.initTs = () => { S.ts = turnstile.render('#ts', { sitekey: TURNSTILE_SITE_KEY }); };
+$('#fb').href = FB_URL; $('#again').onclick = () => location.reload();
 
 // guests
 for (let g = 1; g <= 6; g++) {
@@ -265,9 +285,11 @@ $('#f').addEventListener('submit', async e => {
   if (!S.ci || !S.co) return err('Choose your check-in and check-out dates.');
   if (!$('#rules').checked) return err('Please agree to the house rules.');
   if ($('#site').value) { $('#f').hidden = true; $('#done').hidden = false; $('#ref').textContent = 'SENT'; return; }
+  const token = document.querySelector('[name="cf-turnstile-response"]')?.value;
+  if (!token) return err('Please complete the verification below.');
   const btn = $('#go'); btn.disabled = true; btn.textContent = 'Sending…';
   try {
-    const ref = await rpc('submit_booking', {
+    const ref = await submitBooking(token, {
       p_name: $('#name').value, p_contact: $('#phone').value.trim(), p_preferred_contact: S.pref,
       p_guests: S.guests, p_check_in: S.ci, p_check_out: S.co,
       p_check_in_time: pad($('#ciT').value) + ':00', p_check_out_time: pad($('#coT').value) + ':00',
@@ -278,13 +300,16 @@ $('#f').addEventListener('submit', async e => {
     $('#f').hidden = true; $('#done').hidden = false; window.scrollTo(0, 0);
   } catch (ex) {
     if (ex.message.includes('DATES_UNAVAILABLE')) { err('Sorry, those dates were just taken. Please choose other dates.'); S.ci = S.co = null; loadBlocked(); }
+    else if (ex.message.includes('CAPTCHA_FAILED')) err('Verification failed. Please try again.');
     else if (ex.message.includes('DATE_IN_PAST')) err('Check-in can’t be in the past.');
     else err('Something went wrong. Please try again, or text us at 0976 452 7984.');
     btn.disabled = false; btn.textContent = 'Send booking request';
+    if (window.turnstile) turnstile.reset(S.ts);
   }
 });
 
 loadBlocked();
 </script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=initTs" async defer></script>
 </body>
 </html>
