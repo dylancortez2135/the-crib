@@ -52,6 +52,7 @@ summary{cursor:pointer;font-weight:500}
 [hidden]{display:none!important}
 @media print{body>*:not(#rcpt){display:none!important}#rcpt{position:static;background:#fff;padding:0}.noprint{display:none!important}.sheet{max-width:none;border-radius:0}}
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 </head>
 <body>
 <form id="login">
@@ -84,7 +85,7 @@ summary{cursor:pointer;font-weight:500}
 <script>
 // ===== SETTINGS: paste your publishable key below =====
 const URL_ = 'https://bpfkhqdbppziuqoqtbmi.supabase.co';
-const KEY = 'sb_publishable_Fj-FTSzVi6SJ0x-6apxRbA_-_7K_7D4';
+const KEY = 'PASTE_YOUR_PUBLISHABLE_KEY_HERE';
 // ======================================================
 const RATE = 1999, EXTRA = 250, BASE = 4, DEP = 1000;
 const $ = s => document.querySelector(s);
@@ -161,9 +162,9 @@ function card(b) {
   <label>Host notes</label><textarea class="n">${esc(b.host_notes || '')}</textarea>` : ''}
   <div class="acts">
     ${open ? `<button data-a="msg">Copy quote message</button>` : ''}
-    ${b.status === 'pending' || b.status === 'quoted' ? `<button class="p" data-a="quote">Save quote</button><button class="b" data-a="confirm">Downpayment received</button>` : ''}
+    ${b.status === 'pending' || b.status === 'quoted' ? `<button class="p" data-a="quote">Save quote</button><button data-a="qimg">Quote image</button><button class="b" data-a="confirm">Downpayment received</button>` : ''}
     ${b.status === 'confirmed' ? `<button class="p" data-a="save">Save</button><button class="b" data-a="complete">Mark completed</button>` : ''}
-    ${b.status === 'confirmed' || b.status === 'completed' ? `<button data-a="receipt">Receipt</button>` : ''}
+    ${b.status === 'confirmed' || b.status === 'completed' ? `<button data-a="receipt">Receipt image</button>` : ''}
     ${open ? `<button class="x" data-a="cancel">Cancel booking</button>` : ''}
   </div></article>`;
 }
@@ -175,7 +176,8 @@ $('#list').addEventListener('click', async e => {
   const fields = () => ({ quoted_total: +val('.q').value, downpayment_amount: +val('.d').value, host_notes: val('.n').value.trim() || null });
   try {
     if (a === 'msg') return copyMsg(b, +val('.q').value, +val('.d').value);
-    if (a === 'receipt') return receipt(b);
+    if (a === 'qimg') return sheet(b, 'quote', +val('.q').value, +val('.d').value);
+    if (a === 'receipt') return sheet(b, 'receipt');
     if (a === 'cancel' && !confirm(`Cancel ${b.guest_name}'s booking? This frees the dates.`)) return;
     btn.disabled = true;
     const body = a === 'quote' ? { ...fields(), status: 'quoted' }
@@ -207,22 +209,30 @@ Please send a screenshot of your payment so I can confirm your booking. Thank yo
   catch (e) { prompt('Copy this message:', t); }
 }
 
-function receipt(b) {
-  const c = calc(b), total = b.quoted_total ?? c.sum, d = b.downpayment_amount ?? Math.ceil(total / 2), adj = total - c.sum;
+function sheet(b, kind, qv, dv) {
+  const c = calc(b), rc = kind === 'receipt';
+  const total = rc ? (b.quoted_total ?? c.sum) : (qv || b.quoted_total || c.sum);
+  const d = rc ? (b.downpayment_amount ?? Math.ceil(total / 2)) : (dv || Math.ceil(total / 2)), adj = total - c.sum;
   let rows = `<dt>Stay: ${c.n} × ${peso(RATE)}</dt><dd>${peso(c.stay)}</dd>`;
   rows += `<dt>Additional guests: ${Math.max(0, b.guests - BASE)} × ${peso(EXTRA)} × ${c.n}</dt><dd>${peso(c.extra)}</dd>`;
   rows += `<dt>Early check-in</dt><dd>${peso(c.early)}</dd><dt>Late check-out</dt><dd>${peso(c.late)}</dd>`;
   if (adj) rows += `<dt>Adjustment</dt><dd>${adj < 0 ? '−' : ''}${peso(Math.abs(adj))}</dd>`;
-  $('#sheet').innerHTML = `<h2>The Crib Airbnb &amp; Staycation</h2><div class="mute">San Fernando, Pampanga · Booking receipt ${esc(b.ref)}</div><hr>
+  const pay = $('#pay').value.trim();
+  const tail = rc
+    ? `<dl><dt>Downpayment (50%)</dt><dd>${peso(d)}</dd><dt>Downpayment status</dt><dd>Paid</dd><dt>Balance due on or before check-in</dt><dd>${peso(total - d)}</dd><dt>Refundable security deposit at check-in</dt><dd>${peso(DEP)}</dd><dt>Booking confirmation</dt><dd><b>Confirmed</b></dd></dl><p class="mute">Thank you for booking directly with the owner. 🤎</p>`
+    : `<dl><dt>Downpayment (50%)</dt><dd>${peso(d)}</dd><dt>Downpayment status</dt><dd>Unpaid</dd><dt>Balance due on or before check-in</dt><dd>${peso(total - d)}</dd><dt>Refundable security deposit at check-in</dt><dd>${peso(DEP)}</dd><dt>Booking confirmation</dt><dd><b>Pending downpayment</b></dd></dl><hr><p><b>To confirm your booking, send your downpayment to:</b></p><div style="white-space:pre-line">${esc(pay)}</div><p class="mute">Please send a screenshot of your payment. Your booking is confirmed only once we have received and acknowledged your downpayment. The downpayment is non-refundable.</p>`;
+  $('#sheet').innerHTML = `<h2>The Crib Airbnb &amp; Staycation</h2><div class="mute">San Fernando, Pampanga · ${rc ? 'Booking receipt' : 'Booking request and quote'} ${esc(b.ref)}</div><hr>
   <dl><dt>Name</dt><dd>${esc(b.guest_name)}</dd><dt>Contact</dt><dd>${esc(b.contact_number)}</dd><dt>Guests</dt><dd>${b.guests}</dd>
   <dt>Check-in</dt><dd>${pdY(b.check_in_date)}, ${tl(b.check_in_time)}</dd><dt>Check-out</dt><dd>${pdY(b.check_out_date)}, ${tl(b.check_out_time)}</dd></dl><hr>
-  <dl>${rows}<dt class="big">Total</dt><dd class="big">${peso(total)}</dd></dl><hr>
-  <dl><dt>Downpayment (50%)</dt><dd>${peso(d)}</dd><dt>Downpayment status</dt><dd>${b.downpayment_paid ? 'Paid' : 'Unpaid'}</dd>
-  <dt>Balance due on or before check-in</dt><dd>${peso(total - d)}</dd><dt>Refundable security deposit at check-in</dt><dd>${peso(DEP)}</dd>
-  <dt>Booking confirmation</dt><dd>${b.status === 'confirmed' || b.status === 'completed' ? 'Confirmed' : 'Not confirmed'}</dd></dl>
-  <p class="mute">Thank you for booking directly with the owner. 🤎</p>
-  <div class="row noprint"><button class="p" onclick="window.print()">Print / Save as PDF</button><button onclick="$('#rcpt').hidden=true">Close</button></div>`;
+  <dl>${rows}<dt class="big">Total</dt><dd class="big">${peso(total)}</dd></dl><hr>${tail}
+  <div class="row noprint"><button class="p" onclick="saveImg('The-Crib-${rc ? 'receipt' : 'quote'}-${esc(b.ref)}.png')">Download image</button><button onclick="window.print()">Print / PDF</button><button onclick="$('#rcpt').hidden=true">Close</button></div>`;
   $('#rcpt').hidden = false;
+}
+async function saveImg(name) {
+  try {
+    const cv = await html2canvas($('#sheet'), { scale: 2, backgroundColor: '#ffffff', ignoreElements: e => e.classList && e.classList.contains('noprint') });
+    cv.toBlob(bl => { const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); });
+  } catch (e) { alert('Could not make the image. Use Print / PDF instead.'); }
 }
 
 $('#bgo').onclick = async () => {
