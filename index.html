@@ -111,11 +111,11 @@ textarea{min-height:84px;resize:vertical}
 
 <section>
   <h2>5. Your estimate</h2>
-  <div class="est"><dl id="est"></dl><p>This is an estimate. We’ll send your final quote after reviewing your request. A refundable ₱1,000 security deposit is collected at check-in.</p></div>
+  <div class="est"><dl id="est"></dl><p>This is an estimate. We’ll send your final quote after reviewing your request. The 50% downpayment is non-refundable, and rescheduling is allowed within 3 days after booking confirmation, subject to availability. A refundable ₱1,000 security deposit is collected at check-in.</p></div>
 </section>
 
 <section>
-  <label class="chk"><input type="checkbox" id="rules">I’ve read and agree to the <a id="rl" href="#" target="_blank" rel="noopener">house rules and booking policies</a>.</label>
+  <label class="chk"><input type="checkbox" id="rules">I’ve read and agree to the <a id="rl" href="rules.html" target="_blank" rel="noopener">house rules</a>.</label>
   <p class="hint">We use your details only to handle your booking.</p>
   <input class="hp" id="site" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
   <p class="msg" id="err" role="alert"></p>
@@ -135,7 +135,7 @@ textarea{min-height:84px;resize:vertical}
 // ===== SETTINGS: paste your publishable key below =====
 const SUPABASE_URL = 'https://bpfkhqdbppziuqoqtbmi.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Fj-FTSzVi6SJ0x-6apxRbA_-_7K_7D4';
-const RULES_URL = 'rules.html'; // link to your Rules / Booking policy images or page
+const RULES_URL = 'rules.html';
 // ======================================================
 
 const RATE = 1999, EXTRA = 250, BASE_GUESTS = 4, STD_IN = 14, STD_OUT = 12;
@@ -263,7 +263,7 @@ $('#f').addEventListener('submit', async e => {
   if ($('#name').value.trim().length < 2) return err('Enter your full name.');
   if ($('#phone').value.replace(/\D/g, '').length < 7) return err('Enter a valid contact number.');
   if (!S.ci || !S.co) return err('Choose your check-in and check-out dates.');
-  if (!$('#rules').checked) return err('Please agree to the house rules and booking policies.');
+  if (!$('#rules').checked) return err('Please agree to the house rules.');
   if ($('#site').value) { $('#f').hidden = true; $('#done').hidden = false; $('#ref').textContent = 'SENT'; return; }
   const btn = $('#go'); btn.disabled = true; btn.textContent = 'Sending…';
   try {
