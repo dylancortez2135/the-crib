@@ -109,14 +109,15 @@ async function auth(grant, body) {
 async function api(path, opt = {}, retry = true) {
   const r = await fetch(URL_ + path, { ...opt, headers: { apikey: KEY, Authorization: 'Bearer ' + sess.access_token, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
   if (r.status === 401 && retry) {
-    try { await auth('refresh_token', { refresh_token: sess.refresh_token }); return api(path, opt, false); }
-    catch (e) { logout(); throw new Error('Session expired. Sign in again.'); }
+    try { await auth('refresh_token', { refresh_token: sess.refresh_token }); }
+    catch (e) { logout('Session expired. Sign in again.'); throw new Error('Session expired.'); }
+    return api(path, opt, false);
   }
-  const t = await r.text(), j = t ? JSON.parse(t) : null;
-  if (!r.ok) throw new Error((j && (j.message || j.msg)) || 'Request failed');
+  const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
+  if (!r.ok) throw new Error(((j && (j.message || j.msg)) || 'Request failed') + ' (' + r.status + ')');
   return j;
 }
-function logout() { localStorage.removeItem('crib_sess'); sess = null; clearInterval(timer); $('#app').hidden = true; $('#login').hidden = false; }
+function logout(msg) { localStorage.removeItem('crib_sess'); sess = null; clearInterval(timer); $('#app').hidden = true; $('#login').hidden = false; $('#lerr').textContent = msg || ''; }
 
 $('#login').addEventListener('submit', async e => {
   e.preventDefault(); $('#lerr').textContent = '';
